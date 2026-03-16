@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Résultats — Cyber Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <div class="header-inner">
+            <div class="brand">
+                <div class="brand-dot"></div>
+                <span class="brand-name">Cyber Dashboard</span>
+            </div>
+            <a href="/" class="header-link">← Nouveau scan</a>
+        </div>
+    </header>
+
+    <main>
+        {% if error %}
+        <div class="card" style="border-left: 3px solid var(--red);">
+            <p class="label-caps" style="color:var(--red); margin-bottom:.5rem;">Erreur</p>
+            <p style="color:var(--text); font-size:15px; line-height:1.6;">{{ error }}</p>
+            <a href="/" class="btn-secondary" style="margin-top:1.25rem; display:inline-block;">Retour</a>
+        </div>
+
+        {% else %}
+
+        {# ── View toggle ── #}
+        <div class="view-switcher">
+            <button id="btn-defender" class="view-btn active" data-view="defender" onclick="switchView('defender')">
+                <span>🛡</span> Vue Défenseur
+            </button>
+            <button id="btn-attacker" class="view-btn" data-view="attacker" onclick="switchView('attacker')">
+                <span>⚡</span> Vue Attaquant
+            </button>
+        </div>
+
+        {# ══════════════════════════════════
+           DEFENDER VIEW
+        ══════════════════════════════════ #}
+        <div id="defender-view">
+
+            {# Executive summary #}
+            <div class="card executive-card">
+                <div class="exec-header">
+                    <p class="label-caps">Résumé exécutif</p>
+                    <p class="exec-url">{{ url }}</p>
+                </div>
+                <ul class="exec-sentences">
+                    {% for s in summary %}
+                    <li class="{% if loop.first %}exec-first{% endif %}">{{ s }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            {# Score + Risk #}
+            <div class="score-risk-grid">
+
+                <div class="card score-card">
+                    <p class="label-caps" style="margin-bottom:1.5rem;">Score de sécurité</p>
+                    <div class="gauge-wrap">
+                        <svg viewBox="0 0 160 160" class="gauge-svg">
+                            <circle cx="80" cy="80" r="65" fill="none"
+                                    stroke="var(--border-strong)" stroke-width="10"/>
+                            <circle cx="80" cy="80" r="65" fill="none"
+                                    stroke="{{ grade.color }}"
+                                    stroke-width="10"
+                                    stroke-linecap="round"
+                                    stroke-dasharray="{{ gauge_circumference }}"
+                                    stroke-dashoffset="{{ gauge_circumference }}"
+                                    class="gauge-animated"
+                                    data-target="{{ gauge_offset }}"/>
+                            <text x="80" y="75" text-anchor="middle"
+                                  font-family="Inter, system-ui, sans-serif"
+                                  font-size="36" font-weight="700"
+                                  fill="{{ grade.color }}">{{ grade.letter }}</text>
+                            <text x="80" y="96" text-anchor="middle"
+                                  font-family="Inter, system-ui, sans-serif"
+                                  font-size="13" fill="var(--text-muted)">{{ score }} / 100</text>
+                        </svg>
+                        <p class="gauge-grade-label" style="color:{{ grade.color }}">{{ grade.label }}</p>
+                    </div>
+                    <div class="score-breakdown">
+                        {% set p = results | selectattr("present") | list | length %}
+                        <div class="breakdown-item">
+                            <span class="dot dot-green"></span>
+                            <span>{{ p }} protection{{ 's' if p > 1 }} active{{ 's' if p > 1 }}</span>
+                        </div>
+                        <div class="breakdown-item">
+                            <span class="dot dot-red"></span>
+                            <span>{{ results|length - p }} manquante{{ 's' if (results|length-p)>1 }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card risk-card {{ risk.css }}">
+                    <p class="label-caps" style="margin-bottom:1rem;">Niveau de risque</p>
+                    <div class="risk-content">
+                        <span class="risk-emoji">{{ risk.icon }}</span>
+                        <div>
+                            <p class="risk-label">{{ risk.label }}</p>
+                            <p class="risk-detail">{{ risk.detail }}</p>
+                        </div>
+                    </div>
+                    <div class="risk-divider"></div>
+                    <ul class="risk-checklist">
+                        {% set present_count = results | selectattr("present") | list | length %}
+                        {% for h in results %}
+                        <li class="risk-check-item">
+                            <span class="check-dot {% if h.present %}check-ok{% else %}check-fail{% endif %}"></span>
+                            <span class="check-name {% if not h.present %}check-name-fail{% endif %}">{{ h.name }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+
+            </div>
+
+            {# SSL/TLS #}
+            {% if ssl_info %}
+            <div class="card ssl-card {% if not ssl_info.valid %}ssl-err{% elif ssl_info.expiry_warning %}ssl-warn{% else %}ssl-ok{% endif %}">
+                <div class="card-title-row">
+                    <p class="label-caps">Chiffrement SSL / TLS</p>
+                    {% if ssl_info.valid %}
+                    <span class="pill {% if ssl_info.expiry_warning %}pill-orange{% else %}pill-green{% endif %}">
+                        {{ ssl_info.tls_version }}
+                    </span>
+                    {% endif %}
+                </div>
+                {% if not ssl_info.valid %}
+                <p class="ssl-error">{{ ssl_info.error }}</p>
+                {% else %}
+                {% if ssl_info.expiry_warning %}
+                <div class="alert alert-orange">
+                    Certificat expirant dans <strong>{{ ssl_info.days_remaining }} jours</strong> — renouvellement urgent.
+                </div>
+                {% endif %}
+                <div class="ssl-grid">
+                    <div class="ssl-field">
+                        <span class="field-label">Émetteur</span>
+                        <span class="field-value">{{ ssl_info.issuer }}</span>
+                    </div>
+                    <div class="ssl-field">
+                        <span class="field-label">Domaine</span>
+                        <span class="field-value mono">{{ ssl_info.common_name }}</span>
+                    </div>
+                    <div class="ssl-field">
+                        <span class="field-label">Expire le</span>
+                        <span class="field-value">{{ ssl_info.expires }}</span>
+                    </div>
+                    <div class="ssl-field">
+                        <span class="field-label">Jours restants</span>
+                        <span class="field-value {% if ssl_info.expiry_warning %}text-orange{% else %}text-green{% endif %} fw-600">
+                            {{ ssl_info.days_remaining }} jours
+                        </span>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            {# Headers detail #}
+            <div class="card">
+                <div class="card-title-row" style="margin-bottom:1rem;">
+                    <p class="label-caps">Détail des protections</p>
+                    <p class="hint">Cliquer pour les détails techniques</p>
+                </div>
+                <div class="headers-list">
+                    {% for h in results %}
+                    <details class="header-item {% if h.present %}h-ok{% else %}h-missing{% endif %}">
+                        <summary class="header-summary">
+                            <div class="hs-left">
+                                <span class="status-dot {% if h.present %}sd-green{% else %}sd-red{% endif %}"></span>
+                                <div class="hs-text">
+                                    <p class="hs-plain">
+                                        {% if h.present %}{{ h.name }} est configuré.
+                                        {% else %}{{ h.plain_description }}{% endif %}
+                                    </p>
+                                    <code class="hs-name">{{ h.name }}</code>
+                                </div>
+                            </div>
+                            <div class="hs-right">
+                                <span class="pill crit-pill-{{ h.criticality }}">{{ h.criticality }}</span>
+                                <span class="pts-badge {% if h.present %}pts-earned{% endif %}">{{ h.weight }} pts</span>
+                            </div>
+                        </summary>
+                        <div class="header-detail">
+                            {% if h.value %}
+                            <div class="detail-row">
+                                <span class="field-label">Valeur actuelle</span>
+                                <code class="code-block">{{ h.value }}</code>
+                            </div>
+                            {% endif %}
+                            <div class="detail-row">
+                                <span class="field-label">Rôle technique</span>
+                                <p class="detail-text">{{ h.description }}</p>
+                            </div>
+                            {% if not h.present %}
+                            <div class="rec-block">
+                                <span class="field-label" style="color:var(--blue)">Recommandation</span>
+                                <code class="code-block code-blue">{{ h.recommendation }}</code>
+                                <p class="detail-text" style="margin-top:.5rem;">{{ h.rec_detail }}</p>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </details>
+                    {% endfor %}
+                </div>
+            </div>
+
+        </div>{# /defender-view #}
+
+        {# ══════════════════════════════════
+           ATTACKER VIEW
+        ══════════════════════════════════ #}
+        <div id="attacker-view" style="display:none">
+
+            <div class="atk-banner">
+                <span class="atk-prompt">root@recon</span><span class="atk-sep">:</span><span class="atk-path">~</span><span class="atk-sep">$</span>
+                <span class="atk-cmd"> passive_scan --target {{ url }}</span>
+                <span class="atk-cursor">█</span>
+            </div>
+
+            {# Attack score + summary #}
+            <div class="score-risk-grid">
+
+                <div class="card score-card atk-card">
+                    <p class="label-caps atk-label" style="margin-bottom:1.5rem;">Surface d'attaque</p>
+                    <div class="gauge-wrap">
+                        <svg viewBox="0 0 160 160" class="gauge-svg">
+                            <circle cx="80" cy="80" r="65" fill="none"
+                                    stroke="rgba(239,68,68,0.1)" stroke-width="10"/>
+                            <circle cx="80" cy="80" r="65" fill="none"
+                                    stroke="{{ atk_info.color }}"
+                                    stroke-width="10"
+                                    stroke-linecap="round"
+                                    stroke-dasharray="{{ gauge_circumference }}"
+                                    stroke-dashoffset="{{ gauge_circumference }}"
+                                    class="gauge-animated"
+                                    data-target="{{ atk_gauge_offset }}"/>
+                            <text x="80" y="75" text-anchor="middle"
+                                  font-family="Inter, system-ui, sans-serif"
+                                  font-size="36" font-weight="700"
+                                  fill="{{ atk_info.color }}">{{ attack_score }}</text>
+                            <text x="80" y="96" text-anchor="middle"
+                                  font-family="Inter, system-ui, sans-serif"
+                                  font-size="13" fill="rgba(239,68,68,0.4)">ATTACK / 100</text>
+                        </svg>
+                        <p class="gauge-grade-label" style="color:{{ atk_info.color }}">{{ atk_info.label }}</p>
+                    </div>
+                    <div class="score-breakdown">
+                        <div class="breakdown-item">
+                            <span class="dot dot-red"></span>
+                            <span>{{ technologies|length }} techno{{ 's' if technologies|length>1 }} exposée{{ 's' if technologies|length>1 }}</span>
+                        </div>
+                        <div class="breakdown-item">
+                            <span class="dot dot-orange"></span>
+                            <span>{{ attack_scenarios|length }} vecteur{{ 's' if attack_scenarios|length>1 }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card atk-card" style="display:flex;flex-direction:column;gap:.75rem;justify-content:center;">
+                    <p class="label-caps atk-label">Vecteurs détectés</p>
+                    {% for s in attack_scenarios %}
+                    <div class="atk-vector-item">
+                        <div class="atk-vector-header">
+                            <span class="atk-vector-title">{{ s.title }}</span>
+                            <div style="display:flex;gap:.35rem;flex-shrink:0;">
+                                <span class="pill-sm diff-{{ s.diff_css }}">{{ s.difficulty }}</span>
+                                <span class="pill-sm {{ s.impact_css }}">{{ s.impact }}</span>
+                            </div>
+                        </div>
+                        <code class="atk-missing-header">{{ s.missing_header }}</code>
+                    </div>
+                    {% else %}
+                    <p style="color:var(--text-muted);font-size:14px;">Aucun vecteur détecté — toutes les protections sont actives.</p>
+                    {% endfor %}
+                </div>
+
+            </div>
+
+            {# Technologies #}
+            <div class="card atk-card">
+                <p class="label-caps atk-label" style="margin-bottom:1rem;">Technologies détectées</p>
+                {% if technologies %}
+                <p class="hint" style="margin-bottom:1rem;">Headers de réponse révélant le stack technique — visibles avec un simple <code class="inline-code">curl -I</code>.</p>
+                <div class="atk-items">
+                    {% for t in technologies %}
+                    <div class="atk-item sev-{{ t.severity }}">
+                        <div class="atk-item-row">
+                            <div>
+                                <span class="atk-item-cat">{{ t.category }}</span>
+                                <code class="atk-item-val">{{ t.value }}</code>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:.5rem;">
+                                <code class="atk-header-pill">{{ t.header }}</code>
+                                <span class="sev-dot sev-{{ t.severity }}"></span>
+                            </div>
+                        </div>
+                        <p class="atk-item-risk">{{ t.risk }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="hint">Aucune technologie identifiable via les headers de réponse.</p>
+                {% endif %}
+            </div>
+
+            {# Exposed info #}
+            <div class="card atk-card">
+                <p class="label-caps atk-label" style="margin-bottom:1rem;">Informations exposées</p>
+                {% if exposed_info %}
+                <div class="atk-items">
+                    {% for e in exposed_info %}
+                    <div class="atk-item sev-{{ e.severity }}">
+                        <div class="atk-item-row">
+                            <div>
+                                <span class="atk-item-cat">{{ e.label }}</span>
+                                <code class="atk-item-val">{{ e.value }}</code>
+                            </div>
+                            <span class="sev-pill sev-pill-{{ e.severity }}">{{ e.severity }}</span>
+                        </div>
+                        <p class="atk-item-risk">{{ e.deduction }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="hint">Aucune information sensible détectée dans les headers de réponse.</p>
+                {% endif %}
+            </div>
+
+            {# Scenarios #}
+            <div class="card atk-card">
+                <p class="label-caps atk-label" style="margin-bottom:1rem;">Scénarios d'attaque</p>
+                {% if attack_scenarios %}
+                <div class="scenarios">
+                    {% for s in attack_scenarios %}
+                    <div class="scenario">
+                        <div class="scenario-top">
+                            <div>
+                                <p class="scenario-title">{{ s.title }}</p>
+                                <code class="atk-missing-header">{{ s.missing_header }} absent</code>
+                            </div>
+                            <div class="scenario-badges">
+                                <span class="pill-sm diff-{{ s.diff_css }}">{{ s.difficulty }}</span>
+                                <span class="pill-sm {{ s.impact_css }}">Impact {{ s.impact }}</span>
+                            </div>
+                        </div>
+                        <p class="scenario-desc">{{ s.description }}</p>
+                        <div class="scenario-example">
+                            <span class="field-label">Exemple</span>
+                            <code class="code-block code-red">{{ s.example }}</code>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="hint">Aucun scénario — toutes les protections sont actives.</p>
+                {% endif %}
+            </div>
+
+        </div>{# /attacker-view #}
+
+        {% endif %}
+    </main>
+
+    <script>
+        // Animate gauge circles
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.gauge-animated').forEach(function (el) {
+                var target = parseFloat(el.dataset.target);
+                setTimeout(function () {
+                    el.style.transition = 'stroke-dashoffset 1.4s cubic-bezier(0.4, 0, 0.2, 1)';
+                    el.style.strokeDashoffset = target;
+                }, 80);
+            });
+        });
+
+        // View toggle
+        function switchView(view) {
+            document.getElementById('defender-view').style.display = view === 'defender' ? 'contents' : 'none';
+            document.getElementById('attacker-view').style.display = view === 'attacker' ? 'contents' : 'none';
+            document.querySelectorAll('.view-btn').forEach(function (b) {
+                b.classList.toggle('active', b.dataset.view === view);
+            });
+        }
+    </script>
+</body>
+</html>

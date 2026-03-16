@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyber Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <div class="header-inner">
+            <div class="brand">
+                <div class="brand-dot"></div>
+                <span class="brand-name">Cyber Dashboard</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="home-main">
+        <div class="hero">
+            <h1 class="hero-title">Analysez la sécurité<br>de votre site web</h1>
+            <p class="hero-sub">Scannez les headers HTTP en quelques secondes et obtenez un rapport complet — score de sécurité, analyse SSL et vecteurs d'attaque.</p>
+        </div>
+
+        <div class="card scan-card">
+            <form action="/scan" method="post" class="scan-form">
+                <div class="input-wrap">
+                    <span class="input-prefix">https://</span>
+                    <input
+                        type="text"
+                        name="url"
+                        placeholder="exemple.com"
+                        required
+                        autocomplete="off"
+                        spellcheck="false"
+                        aria-label="URL cible"
+                    >
+                </div>
+                <button type="submit" class="btn-primary">Lancer le scan</button>
+            </form>
+        </div>
+
+        <div class="card info-card">
+            <p class="info-label">Headers analysés</p>
+            <div class="headers-chips">
+                <span class="chip chip-red">Content-Security-Policy</span>
+                <span class="chip chip-red">Strict-Transport-Security</span>
+                <span class="chip chip-orange">X-Frame-Options</span>
+                <span class="chip chip-orange">X-Content-Type-Options</span>
+                <span class="chip chip-blue">X-XSS-Protection</span>
+                <span class="chip chip-blue">Referrer-Policy</span>
+                <span class="chip chip-blue">Permissions-Policy</span>
+            </div>
+            <div class="info-features">
+                <div class="info-feature">
+                    <span class="feature-icon">🔒</span>
+                    <span>Analyse SSL / TLS</span>
+                </div>
+                <div class="info-feature">
+                    <span class="feature-icon">🛡</span>
+                    <span>Score de sécurité</span>
+                </div>
+                <div class="info-feature">
+                    <span class="feature-icon">⚡</span>
+                    <span>Vue Attaquant</span>
+                </div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>
